@@ -33,14 +33,15 @@ function packageJson(name: string, author: string): string {
         lint: "bun lint",
         prebuild: "bun run format && bun lint --fix && bun check",
         "build:exe": `bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/${name}`,
-        changelog: "conventional-changelog -p angular -i CHANGELOG.md -s -r 0",
+        changelog: "conventional-changelog -p angular -i CHANGELOG.md -r 0",
         release: "powershell -File scripts/release.ps1",
         "release:minor": "powershell -File scripts/release.ps1 -Bump minor",
         "release:major": "powershell -File scripts/release.ps1 -Bump major",
       },
       devDependencies: {
         "@types/bun": "latest",
-        "conventional-changelog-cli": "^5.0.0",
+        "conventional-changelog": "^8.1.0",
+        "conventional-changelog-angular": "^9.0.0",
       },
     },
     null,
@@ -114,10 +115,11 @@ Simple Bun CLI scaffolded with \`create-bun-cli\`.
 ## Getting started
 
 \`\`\`bash
-bun install
 bun start
 bun build:exe
 \`\`\`
+
+Dependencies are installed with \`bun install\` on create.
 
 ## Release
 
@@ -145,6 +147,17 @@ async function runGit(cwd: string, args: string[]): Promise<void> {
     throw new Error(
       `git ${args.join(" ")} failed: ${stderr || stdout || `exit ${result.exitCode}`}`,
     )
+  }
+}
+
+async function bunInstall(targetDir: string): Promise<void> {
+  const result = Bun.spawnSync(["bun", "install"], {
+    cwd: targetDir,
+    stdout: "inherit",
+    stderr: "inherit",
+  })
+  if (result.exitCode !== 0) {
+    throw new Error(`bun install failed (exit ${result.exitCode})`)
   }
 }
 
@@ -185,5 +198,6 @@ export async function scaffold(options: ScaffoldOptions): Promise<void> {
     Bun.write(join(scriptsDir, "release.ps1"), releaseScript),
   ])
 
+  await bunInstall(targetDir)
   await gitInitAndCommit(targetDir, pkgName, author)
 }

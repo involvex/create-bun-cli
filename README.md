@@ -33,7 +33,7 @@ Creates `./<name>/` (or the current directory when using `.`) with:
 - scripts: `format`, `lint`, `prebuild`, `build:exe`, `changelog`, `release`, `start`
 - `scripts/release.ps1` (bump, changelog, build:exe, push + tags)
 - `bin` pointing at `./dist/<name>.exe` (after `bun build:exe`)
-- `.gitignore`, `git init`, and an initial commit
+- `.gitignore`, `bun install`, `git init`, and an initial commit
 
 ## Development
 

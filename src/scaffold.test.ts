@@ -68,6 +68,11 @@ describe("scaffold", () => {
     expect(bunfig).toContain("[lint]")
     expect(bunfig).toContain("[fmt]")
 
+    expect(await Bun.file(join(targetDir, "bun.lock")).exists()).toBe(true)
+    expect(
+      await Bun.file(join(targetDir, "node_modules", "@types", "bun", "package.json")).exists(),
+    ).toBe(true)
+
     const gitDir = Bun.file(join(targetDir, ".git", "HEAD"))
     expect(await gitDir.exists()).toBe(true)
 

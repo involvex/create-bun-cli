@@ -124,13 +124,14 @@ async function main(): Promise<void> {
       `Created ${join(target.name)}${process.platform === "win32" ? "\\" : "/"} (${pkgName})`,
     )
   }
+  console.log("Ran bun install.")
   console.log("Initialized git repo with initial commit.")
   console.log("")
   console.log("Next:")
   if (!target.inPlace) {
     console.log(`  cd ${target.name}`)
   }
-  console.log("  bun install")
+  console.log("  bun start")
   console.log("  bun build:exe")
 }
 
