@@ -1,0 +1,10 @@
+[lint]
+typeAware = true
+
+[lint.rules]
+eqeqeq = ["error", "smart"]
+
+[fmt]
+printWidth = 100
+semi = false
+sortImports = true
