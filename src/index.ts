@@ -132,6 +132,7 @@ async function main(): Promise<void> {
     console.log(`  cd ${target.name}`)
   }
   console.log("  bun start")
+  console.log("  bun dev")
   console.log("  bun build:exe")
 }
 

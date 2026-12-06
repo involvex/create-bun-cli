@@ -44,6 +44,7 @@ describe("scaffold", () => {
       "bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/my-cli",
     )
     expect(pkg.scripts.start).toBe("bun run src/index.ts")
+    expect(pkg.scripts.dev).toBe("bun --hot src/index.ts")
     expect(pkg.scripts.changelog).toContain("conventional-changelog")
     expect(pkg.scripts.release).toBe("powershell -File scripts/release.ps1")
     expect(pkg.scripts["release:minor"]).toContain("-Bump minor")

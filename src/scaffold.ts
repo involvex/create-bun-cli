@@ -29,6 +29,7 @@ function packageJson(name: string, author: string): string {
       },
       scripts: {
         start: "bun run src/index.ts",
+        dev: "bun --hot src/index.ts",
         format: "bun fmt",
         lint: "bun lint",
         prebuild: "bun run format && bun lint --fix && bun check",
@@ -106,6 +107,7 @@ Simple Bun CLI scaffolded with \`create-bun-cli\`.
 ## Scripts
 
 - \`bun start\` — run \`src/index.ts\`
+- \`bun dev\` — run with hot reload (\`bun --hot src/index.ts\`)
 - \`bun format\` — format with \`bun fmt\`
 - \`bun lint\` — lint with \`bun lint\`
 - \`bun run prebuild\` — format, lint --fix, and \`bun check\`
@@ -116,6 +118,7 @@ Simple Bun CLI scaffolded with \`create-bun-cli\`.
 
 \`\`\`bash
 bun start
+bun dev
 bun build:exe
 \`\`\`
 
