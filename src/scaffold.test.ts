@@ -57,5 +57,24 @@ describe("scaffold", () => {
     const bunfig = await Bun.file(join(targetDir, "bunfig.toml")).text()
     expect(bunfig).toContain("[lint]")
     expect(bunfig).toContain("[fmt]")
+
+    const gitDir = Bun.file(join(targetDir, ".git", "HEAD"))
+    expect(await gitDir.exists()).toBe(true)
+
+    const log = Bun.spawnSync(["git", "log", "-1", "--pretty=%s"], {
+      cwd: targetDir,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(log.exitCode).toBe(0)
+    expect(new TextDecoder().decode(log.stdout).trim()).toBe("chore: initial commit for my-cli")
+
+    const status = Bun.spawnSync(["git", "status", "--porcelain"], {
+      cwd: targetDir,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(status.exitCode).toBe(0)
+    expect(new TextDecoder().decode(status.stdout).trim()).toBe("")
   })
 })

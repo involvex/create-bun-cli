@@ -27,8 +27,9 @@ Creates `./<name>/` with:
 
 - `src/index.ts` as the entry (`main` / `module`)
 - `bunfig.toml` for `bun lint` and `bun fmt`
-- scripts: `format`, `lint`, `build:exe`, `start`
+- scripts: `format`, `lint`, `prebuild`, `build:exe`, `start`
 - `bin` pointing at `./dist/<name>.exe` (after `bun build:exe`)
+- `.gitignore`, `git init`, and an initial commit
 
 ## Development
 

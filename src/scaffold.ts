@@ -106,7 +106,39 @@ bun install
 bun start
 bun build:exe
 \`\`\`
+
+A git repo is initialized with an initial commit on create.
 `
+}
+
+async function runGit(cwd: string, args: string[]): Promise<void> {
+  const result = Bun.spawnSync(["git", ...args], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  if (result.exitCode !== 0) {
+    const stderr = new TextDecoder().decode(result.stderr).trim()
+    const stdout = new TextDecoder().decode(result.stdout).trim()
+    throw new Error(
+      `git ${args.join(" ")} failed: ${stderr || stdout || `exit ${result.exitCode}`}`,
+    )
+  }
+}
+
+async function gitInitAndCommit(targetDir: string, name: string, author: string): Promise<void> {
+  await runGit(targetDir, ["init"])
+  await runGit(targetDir, ["add", "."])
+  // -c sets identity for this commit only; does not change git config
+  await runGit(targetDir, [
+    "-c",
+    `user.name=${author}`,
+    "-c",
+    `user.email=${author}@users.noreply.local`,
+    "commit",
+    "-m",
+    `chore: initial commit for ${name}`,
+  ])
 }
 
 export async function scaffold(options: ScaffoldOptions): Promise<void> {
@@ -123,4 +155,6 @@ export async function scaffold(options: ScaffoldOptions): Promise<void> {
     Bun.write(join(targetDir, "README.md"), readme(name)),
     Bun.write(join(srcDir, "index.ts"), entrySource(name)),
   ])
+
+  await gitInitAndCommit(targetDir, name, author)
 }

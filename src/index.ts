@@ -114,6 +114,7 @@ async function main(): Promise<void> {
   })
 
   console.log(`Created ${join(parsed.name)}${process.platform === "win32" ? "\\" : "/"}`)
+  console.log("Initialized git repo with initial commit.")
   console.log("")
   console.log("Next:")
   console.log(`  cd ${parsed.name}`)
