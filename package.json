@@ -12,7 +12,9 @@
   "module": "src/index.ts",
   "files": [
     "src/index.ts",
+    "src/resolve-target.ts",
     "src/scaffold.ts",
+    "templates",
     "LICENSE",
     "README.md"
   ],

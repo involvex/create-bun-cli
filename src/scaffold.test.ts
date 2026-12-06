@@ -32,7 +32,7 @@ describe("scaffold", () => {
       scripts: Record<string, string>
     }
 
-    expect(pkg.name).toBe("my-cli")
+    expect(pkg.name).toBe("@involvex/my-cli")
     expect(pkg.author).toBe("involvex")
     expect(pkg.main).toBe("src/index.ts")
     expect(pkg.module).toBe("src/index.ts")
@@ -44,15 +44,25 @@ describe("scaffold", () => {
       "bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/my-cli",
     )
     expect(pkg.scripts.start).toBe("bun run src/index.ts")
+    expect(pkg.scripts.changelog).toContain("conventional-changelog")
+    expect(pkg.scripts.release).toBe("powershell -File scripts/release.ps1")
+    expect(pkg.scripts["release:minor"]).toContain("-Bump minor")
+    expect(pkg.scripts["release:major"]).toContain("-Bump major")
 
     const entry = await Bun.file(join(targetDir, "src", "index.ts")).text()
     expect(entry).toContain("#!/usr/bin/env bun")
-    expect(entry).toContain("my-cli")
+    expect(entry).toContain("@involvex/my-cli")
 
     expect(await Bun.file(join(targetDir, "bunfig.toml")).exists()).toBe(true)
     expect(await Bun.file(join(targetDir, "tsconfig.json")).exists()).toBe(true)
     expect(await Bun.file(join(targetDir, ".gitignore")).exists()).toBe(true)
     expect(await Bun.file(join(targetDir, "README.md")).exists()).toBe(true)
+    expect(await Bun.file(join(targetDir, "CHANGELOG.md")).exists()).toBe(true)
+
+    const releasePs1 = await Bun.file(join(targetDir, "scripts", "release.ps1")).text()
+    expect(releasePs1).toContain("bun run changelog")
+    expect(releasePs1).toContain("bun run build:exe")
+    expect(releasePs1).toContain("git push --tags")
 
     const bunfig = await Bun.file(join(targetDir, "bunfig.toml")).text()
     expect(bunfig).toContain("[lint]")
@@ -67,7 +77,9 @@ describe("scaffold", () => {
       stderr: "pipe",
     })
     expect(log.exitCode).toBe(0)
-    expect(new TextDecoder().decode(log.stdout).trim()).toBe("chore: initial commit for my-cli")
+    expect(new TextDecoder().decode(log.stdout).trim()).toBe(
+      "chore: initial commit for @involvex/my-cli",
+    )
 
     const status = Bun.spawnSync(["git", "status", "--porcelain"], {
       cwd: targetDir,

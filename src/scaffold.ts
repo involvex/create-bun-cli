@@ -1,5 +1,10 @@
 import { mkdir } from "node:fs/promises"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+import { scopedPackageName } from "./resolve-target.ts"
+
+const TEMPLATES_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "templates")
 
 export type ScaffoldOptions = {
   name: string
@@ -8,11 +13,12 @@ export type ScaffoldOptions = {
 }
 
 function packageJson(name: string, author: string): string {
+  const pkgName = scopedPackageName(author, name)
   return `${JSON.stringify(
     {
-      name,
+      name: pkgName,
       version: "0.1.0",
-      description: `${name} CLI`,
+      description: `${pkgName} CLI`,
       author,
       private: true,
       type: "module",
@@ -27,9 +33,14 @@ function packageJson(name: string, author: string): string {
         lint: "bun lint",
         prebuild: "bun run format && bun lint --fix && bun check",
         "build:exe": `bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/${name}`,
+        changelog: "conventional-changelog -p angular -i CHANGELOG.md -s -r 0",
+        release: "powershell -File scripts/release.ps1",
+        "release:minor": "powershell -File scripts/release.ps1 -Bump minor",
+        "release:major": "powershell -File scripts/release.ps1 -Bump major",
       },
       devDependencies: {
         "@types/bun": "latest",
+        "conventional-changelog-cli": "^5.0.0",
       },
     },
     null,
@@ -37,11 +48,11 @@ function packageJson(name: string, author: string): string {
   )}\n`
 }
 
-function entrySource(name: string): string {
+function entrySource(pkgName: string): string {
   return `#!/usr/bin/env bun
 
 const args = process.argv.slice(2)
-console.log("${name}", args.length > 0 ? args.join(" ") : "(no args)")
+console.log("${pkgName}", args.length > 0 ? args.join(" ") : "(no args)")
 `
 }
 
@@ -86,8 +97,8 @@ dist/
 Thumbs.db
 `
 
-function readme(name: string): string {
-  return `# ${name}
+function readme(pkgName: string, binName: string): string {
+  return `# ${pkgName}
 
 Simple Bun CLI scaffolded with \`create-bun-cli\`.
 
@@ -97,7 +108,8 @@ Simple Bun CLI scaffolded with \`create-bun-cli\`.
 - \`bun format\` — format with \`bun fmt\`
 - \`bun lint\` — lint with \`bun lint\`
 - \`bun run prebuild\` — format, lint --fix, and \`bun check\`
-- \`bun build:exe\` — run prebuild, then compile a standalone executable to \`dist/${name}.exe\`
+- \`bun build:exe\` — run prebuild, then compile a standalone executable to \`dist/${binName}.exe\`
+- \`bun release\` / \`bun release:minor\` / \`bun release:major\` — bump, changelog, build, push + tags
 
 ## Getting started
 
@@ -106,6 +118,16 @@ bun install
 bun start
 bun build:exe
 \`\`\`
+
+## Release
+
+\`\`\`bash
+bun release          # patch
+bun release:minor
+bun release:major
+\`\`\`
+
+Runs version bump + tag, regenerates \`CHANGELOG.md\`, \`build:exe\` (includes prebuild), amends the release commit, then \`git push && git push --tags\`.
 
 A git repo is initialized with an initial commit on create.
 `
@@ -143,18 +165,25 @@ async function gitInitAndCommit(targetDir: string, name: string, author: string)
 
 export async function scaffold(options: ScaffoldOptions): Promise<void> {
   const { name, author, targetDir } = options
+  const pkgName = scopedPackageName(author, name)
   const srcDir = join(targetDir, "src")
+  const scriptsDir = join(targetDir, "scripts")
+  const releaseTemplate = join(TEMPLATES_DIR, "scripts", "release.ps1")
+  const releaseScript = await Bun.file(releaseTemplate).text()
 
   await mkdir(srcDir, { recursive: true })
+  await mkdir(scriptsDir, { recursive: true })
 
   await Promise.all([
     Bun.write(join(targetDir, "package.json"), packageJson(name, author)),
     Bun.write(join(targetDir, "bunfig.toml"), BUNFIG),
     Bun.write(join(targetDir, "tsconfig.json"), TSCONFIG),
     Bun.write(join(targetDir, ".gitignore"), GITIGNORE),
-    Bun.write(join(targetDir, "README.md"), readme(name)),
-    Bun.write(join(srcDir, "index.ts"), entrySource(name)),
+    Bun.write(join(targetDir, "README.md"), readme(pkgName, name)),
+    Bun.write(join(targetDir, "CHANGELOG.md"), `# Changelog\n`),
+    Bun.write(join(srcDir, "index.ts"), entrySource(pkgName)),
+    Bun.write(join(scriptsDir, "release.ps1"), releaseScript),
   ])
 
-  await gitInitAndCommit(targetDir, name, author)
+  await gitInitAndCommit(targetDir, pkgName, author)
 }

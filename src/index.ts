@@ -2,36 +2,31 @@
 
 import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 
+import { resolveTarget, scopedPackageName, toNpmScope } from "./resolve-target.ts"
 import { scaffold } from "./scaffold.ts"
 
 function printUsage(): void {
   console.error(`Usage: create-bun-cli <name> --author <author>
 
 Scaffold a simple Bun CLI project under ./<name>.
+Use "." to scaffold in the current directory (folder name = short package name).
+Package name is always scoped: @<author>/<name>.
 
 Options:
-  --author <author>  Package author (required)
+  --author <author>  Package author / npm scope (required)
   -h, --help         Show this help
 `)
 }
 
-function isValidName(name: string): boolean {
-  if (name.length === 0) return false
-  if (/\s/.test(name)) return false
-  if (name.includes("/") || name.includes("\\")) return false
-  if (name === "." || name === "..") return false
-  return true
-}
-
 type ParsedArgs = {
-  name: string
+  nameArg: string
   author: string
 }
 
 function parseArgs(argv: string[]): ParsedArgs {
-  let name: string | undefined
+  let nameArg: string | undefined
   let author: string | undefined
 
   for (let i = 0; i < argv.length; i++) {
@@ -64,23 +59,22 @@ function parseArgs(argv: string[]): ParsedArgs {
       throw new Error(`Unknown option: ${arg}`)
     }
 
-    if (name !== undefined) {
+    if (nameArg !== undefined) {
       throw new Error(`Unexpected argument: ${arg}`)
     }
-    name = arg
+    nameArg = arg
   }
 
-  if (name === undefined) {
+  if (nameArg === undefined) {
     throw new Error("Missing <name>")
   }
   if (author === undefined) {
     throw new Error("Missing --author <author>")
   }
-  if (!isValidName(name)) {
-    throw new Error(`Invalid name "${name}": must not contain spaces, /, or \\`)
-  }
+  // Validate early so bad scopes fail before writing files
+  toNpmScope(author)
 
-  return { name, author }
+  return { nameArg, author }
 }
 
 async function isEmptyDir(dir: string): Promise<boolean> {
@@ -100,24 +94,42 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  const targetDir = resolve(process.cwd(), parsed.name)
+  let target: ReturnType<typeof resolveTarget>
+  try {
+    target = resolveTarget(process.cwd(), parsed.nameArg)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error(`Error: ${message}\n`)
+    printUsage()
+    process.exit(1)
+  }
 
-  if (!(await isEmptyDir(targetDir))) {
-    console.error(`Error: directory "${parsed.name}" already exists and is not empty`)
+  if (!(await isEmptyDir(target.targetDir))) {
+    const label = target.inPlace ? "current directory" : `"${parsed.nameArg}"`
+    console.error(`Error: ${label} is not empty`)
     process.exit(1)
   }
 
   await scaffold({
-    name: parsed.name,
+    name: target.name,
     author: parsed.author,
-    targetDir,
+    targetDir: target.targetDir,
   })
 
-  console.log(`Created ${join(parsed.name)}${process.platform === "win32" ? "\\" : "/"}`)
+  const pkgName = scopedPackageName(parsed.author, target.name)
+  if (target.inPlace) {
+    console.log(`Created . (package name: ${pkgName})`)
+  } else {
+    console.log(
+      `Created ${join(target.name)}${process.platform === "win32" ? "\\" : "/"} (${pkgName})`,
+    )
+  }
   console.log("Initialized git repo with initial commit.")
   console.log("")
   console.log("Next:")
-  console.log(`  cd ${parsed.name}`)
+  if (!target.inPlace) {
+    console.log(`  cd ${target.name}`)
+  }
   console.log("  bun install")
   console.log("  bun build:exe")
 }
