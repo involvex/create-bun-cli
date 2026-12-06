@@ -28,6 +28,7 @@ create-bun-cli . --author involvex
 Creates `./<name>/` (or the current directory when using `.`) with:
 
 - package name `@<author>/<name>` (e.g. `@involvex/my-cli`)
+- `src/index.ts` with `--help`, `--version`, and `--about` (reads `package.json`)
 - `src/index.ts` as the entry (`main` / `module`)
 - `bunfig.toml` for `bun lint` and `bun fmt`
 - scripts: `start`, `dev`, `format`, `lint`, `prebuild`, `build:exe`, `changelog`, `release`

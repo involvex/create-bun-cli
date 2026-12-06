@@ -50,11 +50,71 @@ function packageJson(name: string, author: string): string {
   )}\n`
 }
 
-function entrySource(pkgName: string): string {
+function entrySource(binName: string): string {
   return `#!/usr/bin/env bun
 
+import pkg from "../package.json" with { type: "json" }
+
+type PackageInfo = {
+  name: string
+  version: string
+  description?: string
+  author?: string
+}
+
+const packageInfo = pkg as PackageInfo
+
+function printHelp(): void {
+  console.log(\`\${packageInfo.name} — \${packageInfo.description ?? "CLI"}
+
+Usage:
+  ${binName} [options]
+
+Options:
+  -h, --help     Show this help
+  -v, --version  Show version
+      --about    Show package name, version, and author
+\`)
+}
+
+function printVersion(): void {
+  console.log(packageInfo.version)
+}
+
+function printAbout(): void {
+  console.log(\`\${packageInfo.name} v\${packageInfo.version}\`)
+  if (packageInfo.author) {
+    console.log(\`Author: \${packageInfo.author}\`)
+  }
+}
+
 const args = process.argv.slice(2)
-console.log("${pkgName}", args.length > 0 ? args.join(" ") : "(no args)")
+
+if (args.length === 0 || args.includes("-h") || args.includes("--help")) {
+  printHelp()
+  process.exit(0)
+}
+
+if (args.includes("-v") || args.includes("--version")) {
+  printVersion()
+  process.exit(0)
+}
+
+if (args.includes("--about")) {
+  printAbout()
+  process.exit(0)
+}
+
+const unknown = args.find((arg) => arg.startsWith("-"))
+if (unknown !== undefined) {
+  console.error(\`Unknown option: \${unknown}\`)
+  console.error("Try '${binName} --help' for usage.")
+  process.exit(1)
+}
+
+console.error(\`Unexpected argument: \${args[0]}\`)
+console.error("Try '${binName} --help' for usage.")
+process.exit(1)
 `
 }
 
@@ -108,6 +168,7 @@ Simple Bun CLI scaffolded with \`create-bun-cli\`.
 
 - \`bun start\` — run \`src/index.ts\`
 - \`bun dev\` — run with hot reload (\`bun --hot src/index.ts\`)
+- \`${binName} --help\` / \`--version\` / \`--about\` — built-in CLI flags
 - \`bun format\` — format with \`bun fmt\`
 - \`bun lint\` — lint with \`bun lint\`
 - \`bun run prebuild\` — format, lint --fix, and \`bun check\`
@@ -197,7 +258,7 @@ export async function scaffold(options: ScaffoldOptions): Promise<void> {
     Bun.write(join(targetDir, ".gitignore"), GITIGNORE),
     Bun.write(join(targetDir, "README.md"), readme(pkgName, name)),
     Bun.write(join(targetDir, "CHANGELOG.md"), `# Changelog\n`),
-    Bun.write(join(srcDir, "index.ts"), entrySource(pkgName)),
+    Bun.write(join(srcDir, "index.ts"), entrySource(name)),
     Bun.write(join(scriptsDir, "release.ps1"), releaseScript),
   ])
 

@@ -52,7 +52,28 @@ describe("scaffold", () => {
 
     const entry = await Bun.file(join(targetDir, "src", "index.ts")).text()
     expect(entry).toContain("#!/usr/bin/env bun")
-    expect(entry).toContain("@involvex/my-cli")
+    expect(entry).toContain("--help")
+    expect(entry).toContain("--about")
+    expect(entry).toContain("--version")
+    expect(entry).toContain('import pkg from "../package.json" with { type: "json" }')
+
+    const about = Bun.spawnSync(["bun", "run", "src/index.ts", "--about"], {
+      cwd: targetDir,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(about.exitCode).toBe(0)
+    const aboutOut = new TextDecoder().decode(about.stdout)
+    expect(aboutOut).toContain("@involvex/my-cli v0.1.0")
+    expect(aboutOut).toContain("Author: involvex")
+
+    const version = Bun.spawnSync(["bun", "run", "src/index.ts", "--version"], {
+      cwd: targetDir,
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    expect(version.exitCode).toBe(0)
+    expect(new TextDecoder().decode(version.stdout).trim()).toBe("0.1.0")
 
     expect(await Bun.file(join(targetDir, "bunfig.toml")).exists()).toBe(true)
     expect(await Bun.file(join(targetDir, "tsconfig.json")).exists()).toBe(true)
