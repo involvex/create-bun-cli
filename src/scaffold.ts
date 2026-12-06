@@ -25,7 +25,8 @@ function packageJson(name: string, author: string): string {
         start: "bun run src/index.ts",
         format: "bun fmt",
         lint: "bun lint",
-        "build:exe": `bun compile --aot ./src/index.ts --outfile ./dist/${name}`,
+        prebuild: "bun run format && bun lint --fix && bun check",
+        "build:exe": `bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/${name}`,
       },
       devDependencies: {
         "@types/bun": "latest",
@@ -95,7 +96,8 @@ Simple Bun CLI scaffolded with \`create-bun-cli\`.
 - \`bun start\` — run \`src/index.ts\`
 - \`bun format\` — format with \`bun fmt\`
 - \`bun lint\` — lint with \`bun lint\`
-- \`bun build:exe\` — compile a standalone executable to \`dist/${name}.exe\`
+- \`bun run prebuild\` — format, lint --fix, and \`bun check\`
+- \`bun build:exe\` — run prebuild, then compile a standalone executable to \`dist/${name}.exe\`
 
 ## Getting started
 

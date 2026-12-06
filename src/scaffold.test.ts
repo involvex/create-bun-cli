@@ -39,8 +39,9 @@ describe("scaffold", () => {
     expect(pkg.bin).toEqual({ "my-cli": "./dist/my-cli.exe" })
     expect(pkg.scripts.format).toBe("bun fmt")
     expect(pkg.scripts.lint).toBe("bun lint")
+    expect(pkg.scripts.prebuild).toBe("bun run format && bun lint --fix && bun check")
     expect(pkg.scripts["build:exe"]).toBe(
-      "bun compile --aot ./src/index.ts --outfile ./dist/my-cli",
+      "bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/my-cli",
     )
     expect(pkg.scripts.start).toBe("bun run src/index.ts")
 
