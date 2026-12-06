@@ -3,6 +3,7 @@
 import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
+
 import { scaffold } from "./scaffold.ts"
 
 function printUsage(): void {
