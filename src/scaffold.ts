@@ -199,7 +199,7 @@ A git repo is initialized with an initial commit on create.
 `
 }
 
-async function runGit(cwd: string, args: string[]): Promise<void> {
+function runGit(cwd: string, args: string[]): void {
   const result = Bun.spawnSync(["git", ...args], {
     cwd,
     stdout: "pipe",
@@ -214,7 +214,7 @@ async function runGit(cwd: string, args: string[]): Promise<void> {
   }
 }
 
-async function bunInstall(targetDir: string): Promise<void> {
+function bunInstall(targetDir: string): void {
   const result = Bun.spawnSync(["bun", "install"], {
     cwd: targetDir,
     stdout: "inherit",
@@ -225,11 +225,11 @@ async function bunInstall(targetDir: string): Promise<void> {
   }
 }
 
-async function gitInitAndCommit(targetDir: string, name: string, author: string): Promise<void> {
-  await runGit(targetDir, ["init"])
-  await runGit(targetDir, ["add", "."])
+function gitInitAndCommit(targetDir: string, name: string, author: string): void {
+  runGit(targetDir, ["init"])
+  runGit(targetDir, ["add", "."])
   // -c sets identity for this commit only; does not change git config
-  await runGit(targetDir, [
+  runGit(targetDir, [
     "-c",
     `user.name=${author}`,
     "-c",
@@ -262,6 +262,6 @@ export async function scaffold(options: ScaffoldOptions): Promise<void> {
     Bun.write(join(scriptsDir, "release.ps1"), releaseScript),
   ])
 
-  await bunInstall(targetDir)
-  await gitInitAndCommit(targetDir, pkgName, author)
+  bunInstall(targetDir)
+  gitInitAndCommit(targetDir, pkgName, author)
 }
