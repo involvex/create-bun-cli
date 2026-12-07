@@ -141,6 +141,11 @@ async function main(): Promise<void> {
       force: parsed.force,
       verbose: parsed.verbose,
       dryRun: parsed.dryRun,
+      template: parsed.template,
+      withLicense: parsed.withLicense,
+      withCi: parsed.withCi,
+      withEditorconfig: parsed.withEditorconfig,
+      withContributing: parsed.withContributing,
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

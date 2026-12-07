@@ -1,6 +1,8 @@
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { parseTemplate, type TemplateKind } from "./presets.ts"
+
 export type ParsedArgs = {
   nameArg: string
   author: string
@@ -14,6 +16,11 @@ export type ParsedArgs = {
   noInstall: boolean
   noGit: boolean
   yes: boolean
+  template?: TemplateKind
+  withLicense: boolean
+  withCi: boolean
+  withEditorconfig: boolean
+  withContributing: boolean
 }
 
 export type ParseResult =
@@ -35,6 +42,12 @@ const KNOWN_FLAGS = [
   "--no-install",
   "--no-git",
   "--yes",
+  "--template",
+  "--publish",
+  "--with-license",
+  "--with-ci",
+  "--with-editorconfig",
+  "--with-contributing",
   "--help",
   "-h",
   "--version",
@@ -82,8 +95,14 @@ Options:
   --author, --scope <author>  Package author / npm scope (required unless prompted)
   --dir <path>                Parent directory for the project
   --description <text>        package.json description
-  --license <spdx>            package.json license
+  --license <spdx>            package.json license (implies LICENSE file)
   --email <email>             Author email (git commit identity)
+  --template <name>           minimal | standard (default) | publishable
+  --publish                   Alias for --template publishable
+  --with-license              Add MIT LICENSE
+  --with-ci                   Add GitHub Actions CI workflow
+  --with-editorconfig         Add .editorconfig
+  --with-contributing         Add CONTRIBUTING.md
   --dry-run                   Preview files and package.json without writing
   --force, --overwrite        Overwrite existing scaffold files (backs up to *.bak)
   --verbose                   Log each write / install / git step
@@ -98,6 +117,7 @@ Examples:
   create-bun-cli my-cli --author involvex
   create-bun-cli . --author involvex
   create-bun-cli my-cli --author involvex --dir ./apps
+  create-bun-cli my-cli --author involvex --template publishable --with-ci
   create-bun-cli my-cli --author involvex --dry-run
   create-bun-cli my-cli --author involvex --no-git --no-install
 `)
@@ -154,6 +174,28 @@ function readValue(
   return { value, nextIndex: i + 1 }
 }
 
+function buildValue(partial: {
+  nameArg: string
+  author: string
+  dir?: string
+  description?: string
+  license?: string
+  email?: string
+  dryRun: boolean
+  force: boolean
+  verbose: boolean
+  noInstall: boolean
+  noGit: boolean
+  yes: boolean
+  template?: TemplateKind
+  withLicense: boolean
+  withCi: boolean
+  withEditorconfig: boolean
+  withContributing: boolean
+}): ParsedArgs {
+  return partial
+}
+
 /**
  * Parse argv into a result union. Does not call process.exit.
  * When name/author are missing, returns incomplete flags so the caller can prompt.
@@ -171,6 +213,11 @@ export function parseArgs(argv: string[]): ParseResult {
   let noInstall = false
   let noGit = false
   let yes = false
+  let template: TemplateKind | undefined
+  let withLicense = false
+  let withCi = false
+  let withEditorconfig = false
+  let withContributing = false
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -210,6 +257,26 @@ export function parseArgs(argv: string[]): ParseResult {
       yes = true
       continue
     }
+    if (arg === "--publish") {
+      template = "publishable"
+      continue
+    }
+    if (arg === "--with-license") {
+      withLicense = true
+      continue
+    }
+    if (arg === "--with-ci") {
+      withCi = true
+      continue
+    }
+    if (arg === "--with-editorconfig") {
+      withEditorconfig = true
+      continue
+    }
+    if (arg === "--with-contributing") {
+      withContributing = true
+      continue
+    }
 
     const stringFlags: Array<{
       flag: string
@@ -221,6 +288,12 @@ export function parseArgs(argv: string[]): ParseResult {
       { flag: "--description", set: (v) => (description = v) },
       { flag: "--license", set: (v) => (license = v) },
       { flag: "--email", set: (v) => (email = v) },
+      {
+        flag: "--template",
+        set: (v) => {
+          template = parseTemplate(v)
+        },
+      },
     ]
 
     let matched = false
@@ -230,7 +303,12 @@ export function parseArgs(argv: string[]): ParseResult {
         if ("error" in result) {
           return { ok: false, error: result.error }
         }
-        set(result.value)
+        try {
+          set(result.value)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          return { ok: false, error: message }
+        }
         i = result.nextIndex
         matched = true
         break
@@ -250,23 +328,32 @@ export function parseArgs(argv: string[]): ParseResult {
     nameArg = arg
   }
 
+  const shared = {
+    dir,
+    description,
+    license,
+    email,
+    dryRun,
+    force,
+    verbose,
+    noInstall,
+    noGit,
+    yes,
+    template,
+    withLicense,
+    withCi,
+    withEditorconfig,
+    withContributing,
+  }
+
   if (nameArg === undefined || author === undefined) {
     return {
       ok: true,
-      value: {
+      value: buildValue({
         nameArg: nameArg ?? "",
         author: author ?? "",
-        dir,
-        description,
-        license,
-        email,
-        dryRun,
-        force,
-        verbose,
-        noInstall,
-        noGit,
-        yes,
-      },
+        ...shared,
+      }),
       incomplete: {
         missingName: nameArg === undefined,
         missingAuthor: author === undefined,
@@ -276,19 +363,10 @@ export function parseArgs(argv: string[]): ParseResult {
 
   return {
     ok: true,
-    value: {
+    value: buildValue({
       nameArg,
       author,
-      dir,
-      description,
-      license,
-      email,
-      dryRun,
-      force,
-      verbose,
-      noInstall,
-      noGit,
-      yes,
-    },
+      ...shared,
+    }),
   }
 }

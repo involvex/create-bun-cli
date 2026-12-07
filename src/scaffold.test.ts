@@ -51,7 +51,12 @@ describe("packageJsonContent", () => {
       packageJsonContent({ name: "my-cli", author: "involvex", platform: "linux" }),
     ) as PkgShape
     expect(pkg.bin).toEqual({ "my-cli": "./dist/my-cli" })
-    expect(pkg.scripts?.prebuild).toBe("bun run format && bun lint --fix && bun check --no-script")
+    expect(pkg.scripts?.check).toBe("bun check --no-script")
+    expect(pkg.scripts?.test).toBe("bun test")
+    expect(pkg.scripts?.prebuild).toBe(
+      "bun run format && bun lint --fix && bun test && bun check --no-script",
+    )
+    expect(pkg.scripts?.release).toBe("bun run scripts/release.ts")
     expect(pkg.scripts?.["build:exe"]).toContain("--outfile ./dist/my-cli")
 
     const win = JSON.parse(
@@ -71,6 +76,31 @@ describe("packageJsonContent", () => {
       }),
     ) as PkgShape
     expect(pkg.description).toBe("Demo CLI")
+    expect(pkg.license).toBe("MIT")
+  })
+
+  test("publishable template drops private and adds publishConfig", () => {
+    const pkg = JSON.parse(
+      packageJsonContent({
+        name: "my-cli",
+        author: "involvex",
+        platform: "linux",
+        features: {
+          template: "publishable",
+          withTests: true,
+          withLicense: true,
+          withCi: false,
+          withEditorconfig: false,
+          withContributing: false,
+          publishable: true,
+          license: "MIT",
+        },
+      }),
+    ) as PkgShape & { private?: boolean; publishConfig?: { access: string }; files?: string[] }
+    expect(pkg.private).toBeUndefined()
+    expect(pkg.publishConfig).toEqual({ access: "public" })
+    expect(pkg.files).toEqual(["src", "LICENSE", "README.md"])
+    expect(pkg.scripts?.prepublishOnly).toContain("bun test")
     expect(pkg.license).toBe("MIT")
   })
 })
@@ -99,8 +129,10 @@ describe("scaffold package.json and scripts", () => {
       expect(pkg.bin).toEqual({ "my-cli": "./dist/my-cli.exe" })
       expect(pkg.scripts?.format).toBe("bun fmt")
       expect(pkg.scripts?.lint).toBe("bun lint")
+      expect(pkg.scripts?.check).toBe("bun check --no-script")
+      expect(pkg.scripts?.test).toBe("bun test")
       expect(pkg.scripts?.prebuild).toBe(
-        "bun run format && bun lint --fix && bun check --no-script",
+        "bun run format && bun lint --fix && bun test && bun check --no-script",
       )
       expect(pkg.scripts?.["build:exe"]).toBe(
         "bun run prebuild && bun compile --aot ./src/index.ts --outfile ./dist/my-cli",
@@ -108,9 +140,11 @@ describe("scaffold package.json and scripts", () => {
       expect(pkg.scripts?.start).toBe("bun run src/index.ts")
       expect(pkg.scripts?.dev).toBe("bun --hot src/index.ts")
       expect(pkg.scripts?.changelog).toContain("conventional-changelog")
-      expect(pkg.scripts?.release).toBe("powershell -File scripts/release.ps1")
-      expect(pkg.scripts?.["release:minor"]).toContain("-Bump minor")
-      expect(pkg.scripts?.["release:major"]).toContain("-Bump major")
+      expect(pkg.scripts?.release).toBe("bun run scripts/release.ts")
+      expect(pkg.scripts?.["release:minor"]).toBe("bun run scripts/release.ts minor")
+      expect(pkg.scripts?.["release:major"]).toBe("bun run scripts/release.ts major")
+      expect(await Bun.file(join(targetDir, "src", "index.test.ts")).exists()).toBe(true)
+      expect(await Bun.file(join(targetDir, "scripts", "release.ts")).exists()).toBe(true)
     },
     INSTALL_TIMEOUT_MS,
   )
@@ -179,10 +213,15 @@ describe("scaffold files and install", () => {
       expect(await Bun.file(join(targetDir, "README.md")).exists()).toBe(true)
       expect(await Bun.file(join(targetDir, "CHANGELOG.md")).exists()).toBe(true)
 
+      const releaseTs = await Bun.file(join(targetDir, "scripts", "release.ts")).text()
+      expect(releaseTs).toContain('"changelog"')
+      expect(releaseTs).toContain("build:exe")
+      expect(releaseTs).toContain("git")
+      expect(releaseTs).toContain("push")
+      expect(releaseTs).toContain("--tags")
+
       const releasePs1 = await Bun.file(join(targetDir, "scripts", "release.ps1")).text()
-      expect(releasePs1).toContain("bun run changelog")
-      expect(releasePs1).toContain("bun run build:exe")
-      expect(releasePs1).toContain("git push --tags")
+      expect(releasePs1).toContain("bun run scripts/release.ts")
 
       const bunfig = await Bun.file(join(targetDir, "bunfig.toml")).text()
       expect(bunfig).toContain("[lint]")
@@ -192,6 +231,13 @@ describe("scaffold files and install", () => {
       expect(
         await Bun.file(join(targetDir, "node_modules", "@types", "bun", "package.json")).exists(),
       ).toBe(true)
+
+      const generatedTest = Bun.spawnSync(["bun", "test"], {
+        cwd: targetDir,
+        stdout: "pipe",
+        stderr: "pipe",
+      })
+      expect(generatedTest.exitCode).toBe(0)
     },
     INSTALL_TIMEOUT_MS,
   )
@@ -290,5 +336,49 @@ describe("scaffold force and escape hatches", () => {
     })
 
     expect(await Bun.file(join(targetDir, "package.json")).exists()).toBe(false)
+  })
+
+  test("writes optional extras and publishable license", async () => {
+    const root = await tempRoot()
+    const targetDir = join(root, "my-cli")
+
+    await scaffold({
+      name: "my-cli",
+      author: "involvex",
+      targetDir,
+      template: "publishable",
+      withCi: true,
+      withEditorconfig: true,
+      withContributing: true,
+      noInstall: true,
+      noGit: true,
+    })
+
+    expect(await Bun.file(join(targetDir, "LICENSE")).exists()).toBe(true)
+    expect(await Bun.file(join(targetDir, ".editorconfig")).exists()).toBe(true)
+    expect(await Bun.file(join(targetDir, "CONTRIBUTING.md")).exists()).toBe(true)
+    expect(await Bun.file(join(targetDir, ".github", "workflows", "ci.yml")).exists()).toBe(true)
+    const license = await Bun.file(join(targetDir, "LICENSE")).text()
+    expect(license).toContain("Copyright (c)")
+    expect(license).toContain("involvex")
+  })
+
+  test("minimal template omits sample tests", async () => {
+    const root = await tempRoot()
+    const targetDir = join(root, "my-cli")
+
+    await scaffold({
+      name: "my-cli",
+      author: "involvex",
+      targetDir,
+      template: "minimal",
+      noInstall: true,
+      noGit: true,
+    })
+
+    expect(await Bun.file(join(targetDir, "src", "index.test.ts")).exists()).toBe(false)
+    const pkg = (await Bun.file(join(targetDir, "package.json")).json()) as PkgShape
+    expect(pkg.scripts?.test).toBeUndefined()
+    expect(pkg.scripts?.prebuild).toBe("bun run format && bun lint --fix && bun check --no-script")
   })
 })

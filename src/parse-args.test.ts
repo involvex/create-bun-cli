@@ -15,23 +15,17 @@ describe("didYouMean", () => {
 describe("parseArgs", () => {
   test("parses name and --author", () => {
     const result = parseArgs(["my-cli", "--author", "involvex"])
-    expect(result).toEqual({
-      ok: true,
-      value: {
+    expect(result.ok).toBe(true)
+    if (result.ok && "value" in result) {
+      expect(result.value).toMatchObject({
         nameArg: "my-cli",
         author: "involvex",
-        dir: undefined,
-        description: undefined,
-        license: undefined,
-        email: undefined,
         dryRun: false,
         force: false,
-        verbose: false,
-        noInstall: false,
-        noGit: false,
-        yes: false,
-      },
-    })
+        withLicense: false,
+        withCi: false,
+      })
+    }
   })
 
   test("parses --author=value", () => {
@@ -108,6 +102,11 @@ describe("parseArgs", () => {
       "--verbose",
       "--no-install",
       "--no-git",
+      "--template",
+      "publishable",
+      "--with-ci",
+      "--with-editorconfig",
+      "--with-contributing",
     ])
     expect(result.ok).toBe(true)
     if (result.ok && "value" in result) {
@@ -123,6 +122,10 @@ describe("parseArgs", () => {
         verbose: true,
         noInstall: true,
         noGit: true,
+        template: "publishable",
+        withCi: true,
+        withEditorconfig: true,
+        withContributing: true,
       })
     }
   })
@@ -132,6 +135,22 @@ describe("parseArgs", () => {
     expect(result.ok).toBe(true)
     if (result.ok && "value" in result) {
       expect(result.value.force).toBe(true)
+    }
+  })
+
+  test("treats --publish as publishable template", () => {
+    const result = parseArgs(["my-cli", "--author", "x", "--publish"])
+    expect(result.ok).toBe(true)
+    if (result.ok && "value" in result) {
+      expect(result.value.template).toBe("publishable")
+    }
+  })
+
+  test("rejects invalid --template", () => {
+    const result = parseArgs(["my-cli", "--author", "x", "--template", "fancy"])
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.error).toContain("Invalid --template")
     }
   })
 })

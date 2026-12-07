@@ -8,3 +8,6 @@ eqeqeq = ["error", "smart"]
 printWidth = 100
 semi = false
 sortImports = true
+
+[test]
+root = "./src"

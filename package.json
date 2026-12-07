@@ -16,6 +16,8 @@
     "src/scaffold.ts",
     "src/parse-args.ts",
     "src/engines.ts",
+    "src/presets.ts",
+    "src/render.ts",
     "templates",
     "LICENSE",
     "README.md"

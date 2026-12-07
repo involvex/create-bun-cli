@@ -38,14 +38,16 @@ checks mirror what `prepublishOnly` enforces.
 
 ## Source layout
 
-| File                            | Role                                                                              |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| `src/index.ts`                  | CLI entry; engine check, prompts, `fail()`, calls `scaffold` (`import.meta.main`) |
-| `src/parse-args.ts`             | `parseArgs` → `ParseResult` union, help/version/about, `didYouMean`               |
-| `src/resolve-target.ts`         | npm name/scope validation, `--dir` target resolution                              |
-| `src/scaffold.ts`               | file generation, install/git, `--force` backups, dry-run                          |
-| `src/engines.ts`                | `engines.bun` check, `Bun.which` / `commandExists`                                |
-| `templates/scripts/release.ps1` | copied into generated projects                                                    |
+| File                    | Role                                                                              |
+| ----------------------- | --------------------------------------------------------------------------------- |
+| `src/index.ts`          | CLI entry; engine check, prompts, `fail()`, calls `scaffold` (`import.meta.main`) |
+| `src/parse-args.ts`     | `parseArgs` → `ParseResult` union, help/version/about, `didYouMean`               |
+| `src/resolve-target.ts` | npm name/scope validation, `--dir` target resolution                              |
+| `src/scaffold.ts`       | file generation from templates, install/git, `--force` backups, dry-run           |
+| `src/engines.ts`        | `engines.bun` check, `Bun.which` / `commandExists`                                |
+| `src/presets.ts`        | `--template` / extras resolution (`minimal` \| `standard` \| `publishable`)       |
+| `src/render.ts`         | `{{placeholder}}` template renderer                                               |
+| `templates/**`          | bunfig, tsconfig, README, entry, tests, release scripts, extras                   |
 
 ## Technologies
 
@@ -93,15 +95,16 @@ checks mirror what `prepublishOnly` enforces.
 
 - Update documentation (`README.md`, this file) when CLI behavior, scripts, or generated files
   change.
-- Keep generated-file templates in sync: `bunfig.toml`, `tsconfig.json`, `.gitignore`, `README.md`,
-  and `src/index.ts` are emitted as constants in `src/scaffold.ts`; `scripts/release.ps1` comes from
-  `templates/scripts/release.ps1`.
+- Keep generated-file templates in sync under `templates/` (`{{name}}`, `{{author}}`, `{{pkgName}}`,
+  `{{compiledBin}}`, `{{year}}`). `src/scaffold.ts` renders them via `src/render.ts`; do not re-embed
+  file bodies as string constants.
 - `bunfig.toml` conventions: no semicolons, `printWidth = 100`, sorted imports, type-aware linting,
   `eqeqeq: ["error", "smart"]`. Match these in new code and generated projects.
-- Generated project scripts: `start`, `dev`, `format`, `lint`, `prebuild` (format + lint --fix +
-  `bun check --no-script`), `build:exe` (`bun compile --aot` to `dist/<name>.exe` on Windows or
-  `dist/<name>` elsewhere), `changelog`, `release`, `release:minor`, `release:major`. Preserve these
-  names and behaviors.
+- Generated project scripts: `start`, `dev`, `test` (standard+), `format`, `lint`, `check`
+  (`bun check --no-script`), `prebuild` (format + lint --fix + test + check), `build:exe`
+  (`bun compile --aot` to `dist/<name>.exe` on Windows or `dist/<name>` elsewhere), `changelog`,
+  `release` / `release:minor` / `release:major` via `scripts/release.ts`. Preserve these names and
+  behaviors.
 - Generated entry points expose `-h/--help`, `-v/--version`, and `--about` (reads `package.json`).
 - Git initialization uses `git init -b main` and one-off identity via `git -c user.name=... -c
 user.email=...`. Do not change the user's global git config. If init/commit fails, warn and
