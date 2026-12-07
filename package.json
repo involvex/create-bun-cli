@@ -14,6 +14,8 @@
     "src/index.ts",
     "src/resolve-target.ts",
     "src/scaffold.ts",
+    "src/parse-args.ts",
+    "src/engines.ts",
     "templates",
     "LICENSE",
     "README.md"
@@ -23,7 +25,8 @@
     "format": "bun fmt",
     "lint": "bun lint",
     "test": "bun test",
-    "prepublishOnly": "bun test"
+    "verify": "bun fmt && bun lint --fix && bun check && bun test",
+    "prepublishOnly": "bun verify"
   },
   "keywords": [
     "bun",
