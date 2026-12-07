@@ -10,17 +10,17 @@ Guidance for agents working in `@involvex/create-bun-cli`, a Bun CLI that scaffo
 
 Run these from the repository root (Bun is required; `engines.bun` is `>=1.3.0`).
 
-| Command | Purpose |
-| --- | --- |
-| `bun install` | Install dependencies (`@types/bun`) and refresh `bun.lock`. |
-| `bun link` | Link a local checkout so `create-bun-cli` is available globally. |
-| `bun start` | Run `src/index.ts` from source (`bun run src/index.ts`). |
-| `bun test` | Run the `bun:test` suites (`src/*.test.ts`). |
-| `bun format` | Format with `bun fmt` (no semicolons, 100-column width, sorted imports). |
-| `bun lint` | Lint with `bun lint` (type-aware, `eqeqeq: smart`). |
-| `bun check` | Typecheck with Bun's checker; `tsconfig.json` uses `strict` and `noEmit`. |
-| `bunx create-bun-cli <name> --author <scope>` | One-shot run from the registry. |
-| `npm login` then `npm publish` | Publish; `prepublishOnly` runs `bun test` first. |
+| Command                                       | Purpose                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------- |
+| `bun install`                                 | Install dependencies (`@types/bun`) and refresh `bun.lock`.               |
+| `bun link`                                    | Link a local checkout so `create-bun-cli` is available globally.          |
+| `bun start`                                   | Run `src/index.ts` from source (`bun run src/index.ts`).                  |
+| `bun test`                                    | Run the `bun:test` suites (`src/*.test.ts`).                              |
+| `bun format`                                  | Format with `bun fmt` (no semicolons, 100-column width, sorted imports).  |
+| `bun lint`                                    | Lint with `bun lint` (type-aware, `eqeqeq: smart`).                       |
+| `bun check`                                   | Typecheck with Bun's checker; `tsconfig.json` uses `strict` and `noEmit`. |
+| `bunx create-bun-cli <name> --author <scope>` | One-shot run from the registry.                                           |
+| `npm login` then `npm publish`                | Publish; `prepublishOnly` runs `bun test` first.                          |
 
 Manual smoke test of the CLI:
 
@@ -37,7 +37,7 @@ what `prepublishOnly` enforces.
 
 - **Runtime / package manager:** Bun (>=1.3.0). Use Bun instead of npm, pnpm, or yarn for Node tasks.
 - **Language:** TypeScript, ESM (`"type": "module"`), strict mode, target ES2022, `moduleResolution:
-  "bundler"`, `verbatimModuleSyntax`, `allowImportingTsExtensions`, `noEmit`.
+"bundler"`, `verbatimModuleSyntax`, `allowImportingTsExtensions`, `noEmit`.
 - **Testing:** `bun:test` with `describe` / `test` / `expect`; tests live beside their sources as
   `*.test.ts`.
 - **Runtime APIs:** `Bun.write`, `Bun.file`, `Bun.spawnSync`; plus `node:fs`, `node:fs/promises`,
