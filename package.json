@@ -27,7 +27,9 @@
     "format": "bun fmt",
     "lint": "bun lint",
     "test": "bun test",
-    "verify": "bun fmt && bun lint --fix && bun check && bun test",
+    "check": "bun check --no-script",
+    "pack:check": "bun run scripts/check-pack.ts",
+    "verify": "bun fmt && bun lint --fix && bun check --no-script && bun test && bun run pack:check",
     "prepublishOnly": "bun verify"
   },
   "keywords": [
