@@ -18,7 +18,7 @@ afterEach(async () => {
       }
     }),
   )
-})
+}, INSTALL_TIMEOUT_MS)
 
 async function tempRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "create-bun-cli-"))
@@ -118,6 +118,7 @@ describe("scaffold package.json and scripts", () => {
         targetDir,
         platform: "win32",
         noGit: true,
+        noInstall: true,
       })
 
       const pkg = (await Bun.file(join(targetDir, "package.json")).json()) as PkgShape
@@ -162,6 +163,7 @@ describe("scaffold entry CLI", () => {
         author: "involvex",
         targetDir,
         noGit: true,
+        noInstall: true,
       })
 
       const entry = await Bun.file(join(targetDir, "src", "index.ts")).text()
