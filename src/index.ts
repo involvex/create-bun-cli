@@ -3,78 +3,21 @@
 import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { stdin as input, stdout as output } from "node:process"
+import { createInterface } from "node:readline/promises"
 
+import { checkBunEngineSync, commandExists, loadEnginesBunRange } from "./engines.ts"
+import { parseArgs, type ParsedArgs, printAbout, printUsage, printVersion } from "./parse-args.ts"
 import { resolveTarget, scopedPackageName, toNpmScope } from "./resolve-target.ts"
 import { scaffold } from "./scaffold.ts"
 
-function printUsage(): void {
-  console.error(`Usage: create-bun-cli <name> --author <author>
-
-Scaffold a simple Bun CLI project under ./<name>.
-Use "." to scaffold in the current directory (folder name = short package name).
-Package name is always scoped: @<author>/<name>.
-
-Options:
-  --author <author>  Package author / npm scope (required)
-  -h, --help         Show this help
-`)
-}
-
-type ParsedArgs = {
-  nameArg: string
-  author: string
-}
-
-function parseArgs(argv: string[]): ParsedArgs {
-  let nameArg: string | undefined
-  let author: string | undefined
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i]
-    if (arg === undefined) continue
-
-    if (arg === "-h" || arg === "--help") {
-      printUsage()
-      process.exit(0)
-    }
-
-    if (arg === "--author") {
-      const value = argv[++i]
-      if (value === undefined || value.startsWith("-")) {
-        throw new Error("--author requires a value")
-      }
-      author = value
-      continue
-    }
-
-    if (arg.startsWith("--author=")) {
-      author = arg.slice("--author=".length)
-      if (author.length === 0) {
-        throw new Error("--author requires a value")
-      }
-      continue
-    }
-
-    if (arg.startsWith("-")) {
-      throw new Error(`Unknown option: ${arg}`)
-    }
-
-    if (nameArg !== undefined) {
-      throw new Error(`Unexpected argument: ${arg}`)
-    }
-    nameArg = arg
+function fail(message: string, showUsage = false): never {
+  console.error(`Error: ${message}`)
+  if (showUsage) {
+    console.error("")
+    printUsage()
   }
-
-  if (nameArg === undefined) {
-    throw new Error("Missing <name>")
-  }
-  if (author === undefined) {
-    throw new Error("Missing --author <author>")
-  }
-  // Validate early so bad scopes fail before writing files
-  toNpmScope(author)
-
-  return { nameArg, author }
+  process.exit(1)
 }
 
 async function isEmptyDir(dir: string): Promise<boolean> {
@@ -83,38 +26,135 @@ async function isEmptyDir(dir: string): Promise<boolean> {
   return entries.length === 0
 }
 
-async function main(): Promise<void> {
-  let parsed: ParsedArgs
+function defaultAuthorFromEnv(): string | undefined {
+  const fromEnv = process.env.npm_package_author_name?.trim()
+  if (fromEnv) return fromEnv
+
+  if (!commandExists("git")) return undefined
+  const result = Bun.spawnSync(["git", "config", "user.name"], {
+    stdout: "pipe",
+    stderr: "pipe",
+  })
+  if (result.exitCode !== 0) return undefined
+  const name = new TextDecoder().decode(result.stdout).trim()
+  return name.length > 0 ? name : undefined
+}
+
+async function promptMissing(parsed: ParsedArgs): Promise<ParsedArgs> {
+  const rl = createInterface({ input, output })
   try {
-    parsed = parseArgs(process.argv.slice(2))
+    let nameArg = parsed.nameArg
+    let author = parsed.author
+
+    if (!nameArg) {
+      const answer = (await rl.question("Project name: ")).trim()
+      if (!answer) {
+        fail("Missing <name>", true)
+      }
+      nameArg = answer
+    }
+
+    if (!author) {
+      const fallback = defaultAuthorFromEnv()
+      const prompt = fallback ? `Author / npm scope [${fallback}]: ` : "Author / npm scope: "
+      const answer = (await rl.question(prompt)).trim()
+      author = answer || fallback || ""
+      if (!author) {
+        fail("Missing --author <author>", true)
+      }
+    }
+
+    return { ...parsed, nameArg, author }
+  } finally {
+    rl.close()
+  }
+}
+
+async function main(): Promise<void> {
+  const enginesRange = await loadEnginesBunRange()
+  const engineCheck = checkBunEngineSync(Bun.version, enginesRange)
+  if (!engineCheck.ok) {
+    fail(engineCheck.message)
+  }
+
+  const result = parseArgs(process.argv.slice(2))
+  if (!result.ok) {
+    fail(result.error, true)
+  }
+
+  if ("action" in result) {
+    if (result.action === "help") {
+      printUsage()
+      process.exit(0)
+    }
+    if (result.action === "version") {
+      await printVersion()
+      process.exit(0)
+    }
+    await printAbout()
+    process.exit(0)
+  }
+
+  let parsed = result.value
+
+  if (result.incomplete) {
+    const canPrompt = Boolean(process.stdin.isTTY) && !parsed.yes
+    if (!canPrompt) {
+      if (result.incomplete.missingName) {
+        fail("Missing <name>", true)
+      }
+      fail("Missing --author <author>", true)
+    }
+    parsed = await promptMissing(parsed)
+  }
+
+  try {
+    toNpmScope(parsed.author)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.error(`Error: ${message}\n`)
-    printUsage()
-    process.exit(1)
+    fail(message, true)
   }
 
   let target: ReturnType<typeof resolveTarget>
   try {
-    target = resolveTarget(process.cwd(), parsed.nameArg)
+    target = resolveTarget(process.cwd(), parsed.nameArg, { dir: parsed.dir })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.error(`Error: ${message}\n`)
-    printUsage()
-    process.exit(1)
+    fail(message, true)
   }
 
-  if (!(await isEmptyDir(target.targetDir))) {
+  if (!(await isEmptyDir(target.targetDir)) && !parsed.force && !parsed.dryRun) {
     const label = target.inPlace ? "current directory" : `"${parsed.nameArg}"`
-    console.error(`Error: ${label} is not empty`)
-    process.exit(1)
+    fail(`${label} is not empty (pass --force to overwrite scaffold files)`)
   }
 
-  await scaffold({
-    name: target.name,
-    author: parsed.author,
-    targetDir: target.targetDir,
-  })
+  try {
+    await scaffold({
+      name: target.name,
+      author: parsed.author,
+      targetDir: target.targetDir,
+      description: parsed.description,
+      license: parsed.license,
+      email: parsed.email,
+      noInstall: parsed.noInstall,
+      noGit: parsed.noGit,
+      force: parsed.force,
+      verbose: parsed.verbose,
+      dryRun: parsed.dryRun,
+      template: parsed.template,
+      withLicense: parsed.withLicense,
+      withCi: parsed.withCi,
+      withEditorconfig: parsed.withEditorconfig,
+      withContributing: parsed.withContributing,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    fail(message)
+  }
+
+  if (parsed.dryRun) {
+    return
+  }
 
   const pkgName = scopedPackageName(parsed.author, target.name)
   if (target.inPlace) {
@@ -124,16 +164,24 @@ async function main(): Promise<void> {
       `Created ${join(target.name)}${process.platform === "win32" ? "\\" : "/"} (${pkgName})`,
     )
   }
-  console.log("Ran bun install.")
-  console.log("Initialized git repo with initial commit.")
+  if (!parsed.noInstall) {
+    console.log("Ran bun install.")
+  }
+  if (!parsed.noGit) {
+    console.log("Initialized git repo with initial commit.")
+  }
   console.log("")
   console.log("Next:")
   if (!target.inPlace) {
-    console.log(`  cd ${target.name}`)
+    console.log(`  cd ${parsed.dir ? join(parsed.dir, target.name) : target.name}`)
   }
   console.log("  bun start")
   console.log("  bun dev")
   console.log("  bun build:exe")
 }
 
-await main()
+if (import.meta.main) {
+  await main()
+}
+
+export { main, fail }
