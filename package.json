@@ -1,6 +1,6 @@
 {
   "name": "@involvex/create-bun-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Scaffold a simple Bun CLI project with src/, bunfig lint/fmt, and compile scripts",
   "author": "involvex",
   "license": "MIT",
